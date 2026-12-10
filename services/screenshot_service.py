@@ -27,6 +27,18 @@ def capture_page(url, filename, width, height):
         except:
             pass
 
+        # El contenido hace scroll dentro de .main-scroll, así que la captura
+        # full_page solo toma el viewport: se ajusta la altura al contenido real.
+        page.wait_for_timeout(500)
+        alto_contenido = page.evaluate(
+            "(() => { const m = document.querySelector('.main-scroll');"
+            " const t = document.querySelector('.topbar');"
+            " return (m ? m.scrollHeight : 0) + (t ? t.offsetHeight : 0); })()"
+        )
+        if alto_contenido > height:
+            page.set_viewport_size({'width': width, 'height': alto_contenido})
+            page.wait_for_timeout(500)
+
         cmd = [
             "shot-scraper", 
             url, 

@@ -6,6 +6,15 @@
 {% block extra_head %}
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
+    /* Proporción original de las gráficas (2:1, la de Chart.js por defecto).
+       --alto-minimo solo actúa si las etiquetas no caben ni con letra chica. */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      min-height: var(--alto-minimo, 0px);
+    }
+    .grid-charts { align-items: start; }
     .ms-wrap { position: relative; }
     .ms-trigger {
       display: flex;
@@ -14,7 +23,7 @@
       cursor: pointer;
       user-select: none;
     }
-    .ms-trigger:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary-soft); }
+    .ms-trigger:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
     .ms-arrow { font-size: 0.7rem; color: var(--text-muted); transition: transform 0.15s; }
     .ms-wrap.open .ms-arrow { transform: rotate(180deg); }
     .ms-dropdown {
@@ -23,9 +32,9 @@
       left: 0; right: 0;
       background: white;
       border: 1px solid var(--border-soft);
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-      max-height: 200px;
+      border-radius: 10px;
+      box-shadow: var(--shadow-raised);
+      max-height: 240px;
       overflow-y: auto;
       z-index: 200;
       padding: 4px 0;
@@ -46,7 +55,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: #d1f0ef;
+      background: var(--primary-soft);
       color: #007571;
       padding: 2px 6px 2px 10px;
       border-radius: 999px;
@@ -274,42 +283,52 @@
   </div>
 
   <!-- Gráficas fila 1 -->
-  <div class="grid grid-2 mb-4">
+  <div class="grid grid-2 grid-charts mb-4">
     <div class="card">
       <div class="card-header-row">
         <div class="card-title">Monto colocado por promotor</div>
       </div>
-      <canvas id="promotoresMontoChart"></canvas>
+      <div class="chart-box" data-chart="promotoresMontoChart"><canvas id="promotoresMontoChart"></canvas></div>
     </div>
 
     <div class="card">
       <div class="card-header-row">
         <div class="card-title">Flujo de colocación</div>
       </div>
-      <canvas id="flujoChart"></canvas>
+      <div class="chart-box" data-chart="flujoChart"><canvas id="flujoChart"></canvas></div>
     </div>
   </div>
 
   <!-- Gráficas fila 2 -->
-  <div class="grid grid-2 mb-4">
+  <div class="grid grid-2 grid-charts mb-4">
     <div class="card">
       <div class="card-header-row">
         <div class="card-title">Créditos por promotor</div>
       </div>
-      <canvas id="promotoresChart"></canvas>
+      <div class="chart-box" data-chart="promotoresChart"><canvas id="promotoresChart"></canvas></div>
     </div>
 
     <div class="card">
       <div class="card-header-row">
         <div class="card-title">Top empresas — créditos y monto</div>
       </div>
-      <canvas id="empresasChart"></canvas>
+      <div class="chart-box" data-chart="empresasChart"><canvas id="empresasChart"></canvas></div>
     </div>
   </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+  // Estilo global de las gráficas (misma tipografía y colores que la UI)
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = "#64748b";
+  Chart.defaults.borderColor = "#eef2f6";
+  Chart.defaults.plugins.tooltip.backgroundColor = "#0f172a";
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.cornerRadius = 8;
+  const FUENTE_EJE_BARRAS = { size: 11 }; // se ajusta según el espacio disponible
+
   const toggleBtn2 = document.getElementById("toggleFilters");
   const filtersContent = document.getElementById("filtersContent");
 
@@ -349,6 +368,72 @@
     }
   };
 
+  // Parte un texto largo en varias líneas (por palabras) para que se lea completo
+  const partirEnLineas = (txt, max) => {
+    const lineas = [];
+    let actual = "";
+    String(txt).split(/\s+/).forEach((palabra) => {
+      if (actual && (actual + " " + palabra).length > max) {
+        lineas.push(actual);
+        actual = palabra;
+      } else {
+        actual = actual ? actual + " " + palabra : palabra;
+      }
+    });
+    if (actual) lineas.push(actual);
+    return lineas;
+  };
+  const anchoEtiquetaEmpresa = window.innerWidth < 640 ? 20 : 34;
+  const formatoMonto = (v) => `$${v.toLocaleString('es-MX', { maximumFractionDigits: 0 })}`;
+
+  // Las gráficas conservan la proporción 2:1. Para que las etiquetas no se
+  // encimen, primero se reduce la letra del eje (hasta 9px) y, solo si aun así
+  // no caben, se aumenta la altura lo mínimo necesario (igual para todas).
+  const ESPACIO_EJES = 50;
+  const numPromotores = Math.max(
+    charts.promotoresMonto.labels.length,
+    charts.promotores.labels.length,
+    1
+  );
+  const lineasEmpresas = charts.empresas.labels
+    .slice(0, 8)
+    .map((lbl) => partirEnLineas(lbl, anchoEtiquetaEmpresa).length);
+  const totalLineasEmpresas = lineasEmpresas.reduce((a, b) => a + b, 0);
+  const numEmpresas = Math.max(lineasEmpresas.length, 1);
+
+  // Alto disponible con la proporción 2:1
+  const anchoGrafica = document.querySelector(".chart-box").clientWidth;
+  const altoProporcion = anchoGrafica / 2;
+
+  // Letra más grande (9 a 11px) con la que caben promotores y empresas
+  const filaPromotor = (altoProporcion - ESPACIO_EJES) / numPromotores;
+  const filaEmpresaPorLinea =
+    (altoProporcion - ESPACIO_EJES - numEmpresas * 6) / Math.max(totalLineasEmpresas, 1);
+  const tamanoLetra = Math.max(
+    9,
+    Math.min(11, Math.floor(filaPromotor - 2), Math.floor(filaEmpresaPorLinea - 1))
+  );
+  FUENTE_EJE_BARRAS.size = tamanoLetra;
+
+  // Altura mínima solo si con 9px tampoco caben
+  const altoMinimo = Math.max(
+    numPromotores * (tamanoLetra + 2) + ESPACIO_EJES,
+    totalLineasEmpresas * (tamanoLetra + 1) + numEmpresas * 6 + ESPACIO_EJES
+  );
+  document.querySelectorAll(".chart-box").forEach((box) => {
+    box.style.setProperty("--alto-minimo", altoMinimo + "px");
+  });
+
+  // Recorta etiquetas largas del eje (nombre completo en el tooltip)
+  const recortar = (txt) => {
+    const max = window.innerWidth < 640 ? 16 : 34;
+    return txt.length > max ? txt.slice(0, max - 1) + "…" : txt;
+  };
+  function etiquetaCorta(value) {
+    const lbl = this.getLabelForValue(value);
+    return recortar(lbl);
+  }
+
   const createGradient = (ctx, c1, c2) => {
     const g = ctx.createLinearGradient(0, 0, 0, 260);
     g.addColorStop(0, c1);
@@ -372,6 +457,7 @@
     },
     options: {
       responsive: true,
+      maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: { [yAxis]: { beginAtZero: true } }
     }
@@ -399,6 +485,7 @@
     options: {
       indexAxis: 'y',
       responsive: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -417,7 +504,7 @@
           }
         },
         y: {
-          ticks: { autoSkip: false }
+          ticks: { autoSkip: false, font: FUENTE_EJE_BARRAS, callback: etiquetaCorta }
         }
       }
     }
@@ -434,14 +521,16 @@
       datasets: [{
         label: 'Flujo neto',
         data: charts.flujo.values,
-        borderColor: charts.flujo.color1,
-        backgroundColor: "rgba(79,70,229,0.08)",
+        borderColor: "#00a19c",
+        backgroundColor: "rgba(0,161,156,0.10)",
+        pointBackgroundColor: "#00a19c",
         tension: 0.35,
         fill: true
       }]
     },
     options: {
       responsive: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: { display: false }
       },
@@ -459,16 +548,32 @@
   // Empresas - top 8, créditos en eje X, monto en etiqueta
   const ctxEmpresas = document.getElementById("empresasChart").getContext("2d");
   const empresasTop = {
-    labels: charts.empresas.labels.slice(0, 8).map((lbl, i) => [
-      lbl,
-      `$${charts.empresas.montos[i].toLocaleString('es-MX', { maximumFractionDigits: 0 })}`
-    ]),
+    labels: charts.empresas.labels
+      .slice(0, 8)
+      .map((lbl) => partirEnLineas(lbl, anchoEtiquetaEmpresa)),
     values: charts.empresas.values.slice(0, 8),
     montos: charts.empresas.montos.slice(0, 8)
   };
 
+  // Dibuja el monto al final de cada barra
+  const montoAlFinal = {
+    id: "montoAlFinal",
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = `600 ${FUENTE_EJE_BARRAS.size}px ${Chart.defaults.font.family}`;
+      ctx.fillStyle = "#334155";
+      ctx.textBaseline = "middle";
+      chart.getDatasetMeta(0).data.forEach((barra, i) => {
+        ctx.fillText(formatoMonto(empresasTop.montos[i]), barra.x + 6, barra.y);
+      });
+      ctx.restore();
+    }
+  };
+
   new Chart(ctxEmpresas, {
     type: 'bar',
+    plugins: [montoAlFinal],
     data: {
       labels: empresasTop.labels,
       datasets: [{
@@ -481,6 +586,7 @@
     options: {
       indexAxis: 'y',
       responsive: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -496,8 +602,8 @@
         }
       },
       scales: {
-        x: { beginAtZero: true, ticks: { precision: 0 } },
-        y: { ticks: { autoSkip: false } }
+        x: { beginAtZero: true, grace: "30%", ticks: { precision: 0 } },
+        y: { ticks: { autoSkip: false, font: FUENTE_EJE_BARRAS } }
       }
     }
   });
@@ -580,6 +686,7 @@
     options: {
       indexAxis: 'y',
       responsive: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -588,7 +695,7 @@
       },
       scales: {
         x: { beginAtZero: true, ticks: { precision: 0 } },
-        y: { ticks: { autoSkip: false } }
+        y: { ticks: { autoSkip: false, font: FUENTE_EJE_BARRAS, callback: etiquetaCorta } }
       }
     }
   });

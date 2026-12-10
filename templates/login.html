@@ -1,19 +1,29 @@
-{% extends "base.html" %} {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-4">
-    <h2>Login</h2>
-    <form method="POST">
-      {{ form.hidden_tag() }}
-      <div class="form-group mb-3">
-        {{ form.username.label(class="form-label") }} {{
-        form.username(class="form-control") }}
-      </div>
-      <div class="form-group mb-3">
-        {{ form.password.label(class="form-label") }} {{
-        form.password(class="form-control") }}
-      </div>
-      <button type="submit" class="btn btn-primary">Login</button>
-    </form>
+{% extends "base.html" %}
+{% block top_title %}Iniciar sesión{% endblock %}
+{% block top_subtitle %}Accede al tablero de Credinspira{% endblock %}
+
+{% block content %}
+<div class="card form-card" style="margin-top: clamp(0px, 6vh, 64px)">
+  <div class="card-header-row">
+    <div>
+      <div class="card-title">Bienvenido</div>
+      <div class="card-subtitle">Ingresa tus credenciales para continuar</div>
+    </div>
   </div>
+
+  <form method="POST">
+    {{ form.hidden_tag() }}
+    <div class="form-field">
+      {{ form.username.label(class="form-label") }}
+      {{ form.username(class="input-control", autocomplete="username", autofocus=true) }}
+    </div>
+    <div class="form-field">
+      {{ form.password.label(class="form-label") }}
+      {{ form.password(class="input-control", autocomplete="current-password") }}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" style="width: 100%">Entrar</button>
+    </div>
+  </form>
 </div>
 {% endblock %}

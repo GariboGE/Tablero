@@ -37,8 +37,8 @@ def descargar_archivo():
             page.goto(os.getenv('URL_LOGIN'))
 
             print("[BOT] Iniciando sesión...")
-            page.fill("input[name='vUser']", os.getenv('USER'))
-            page.fill("input[name='vPassword']", os.getenv('PASSWORD'))
+            page.fill("input[name='vUser']", os.getenv('LOS_USER'))
+            page.fill("input[name='vPassword']", os.getenv('LOS_PASSWORD'))
             page.click("input[type='submit']")
             time.sleep(5)
 
@@ -64,7 +64,7 @@ def descargar_archivo():
             # Selccion de fechas varias
             today = datetime.today()
             
-            mes_anterior = today - relativedelta(month=1)
+            mes_anterior = today - relativedelta(months=1)
             
             header_frame3.locator("input[name='vDateMinD']").fill(mes_anterior.strftime("%d"))
             header_frame3.locator("input[name='vDateMinM']").fill(mes_anterior.strftime("%m"))

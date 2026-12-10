@@ -4,12 +4,12 @@ from wtforms.validators import DataRequired
 
 
 class LoginForm(FlaskForm):
-    username = StringField('Username', validators=[DataRequired()])
-    password = PasswordField('Password', validators=[DataRequired()])
+    username = StringField('Usuario', validators=[DataRequired()])
+    password = PasswordField('Contraseña', validators=[DataRequired()])
 
 
 class CSVForm(FlaskForm):
-    csv = FileField('Attach .csv', validators=[DataRequired()], render_kw={"accept": ".csv"})
+    csv = FileField('Archivo .csv', validators=[DataRequired()], render_kw={"accept": ".csv"})
 
 
 class EmptyForm(FlaskForm):

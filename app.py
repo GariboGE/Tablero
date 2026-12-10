@@ -119,6 +119,19 @@ def create_app():
     def page_not_found(e):
         return redirect(url_for('daily.daily'))
 
+    # URL de archivos estáticos con versión (fecha de modificación) para que
+    # el navegador descargue de nuevo el CSS/JS cada vez que cambian.
+    @app.context_processor
+    def utilidades_estaticos():
+        def static_versionado(filename):
+            ruta = os.path.join(app.static_folder, filename)
+            try:
+                version = int(os.path.getmtime(ruta))
+            except OSError:
+                version = 0
+            return url_for('static', filename=filename, v=version)
+        return {'static_versionado': static_versionado}
+
     # Registrar Blueprints
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(dashboard_bp, url_prefix='/dashboard')

@@ -14,7 +14,15 @@
       referrerpolicy="no-referrer"
     />
 
-    <link rel="stylesheet" href="../static\css\styles.css" />
+    <!-- Tipografía -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+
+    <link rel="stylesheet" href="{{ static_versionado('css/styles.css') }}" />
 
     {% block extra_head %}{% endblock %}
   </head>
@@ -134,6 +142,9 @@
         {% endif %}
       </aside>
 
+      <!-- Fondo del menú en móvil -->
+      <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
       <!-- MAIN -->
       <div class="main">
         <header class="topbar">
@@ -142,7 +153,9 @@
               type="button"
               class="sidebar-toggle"
               id="sidebarToggle"
-              aria-label="Toggle sidebar"
+              aria-label="Mostrar u ocultar menú"
+              aria-controls="sidebar"
+              aria-expanded="true"
             >
               <i class="fa-solid fa-bars"></i>
             </button>
@@ -176,8 +189,13 @@
           -->
           {% if current_user.is_authenticated %}
           <div class="topbar-right">
-            <button id="runBotBtn" class="manual-trigger-btn">
-              <i class="fa-solid fa-play"></i>
+            <div class="bot-info">
+              Última ejecución:
+              <span id="lastRun">--</span>
+            </div>
+
+            <button id="runBotBtn" type="button" class="manual-trigger-btn">
+              <i class="fa-solid fa-play" aria-hidden="true"></i>
               <span id="btnText">Ejecutar Bot</span>
               <i
                 class="fa-solid fa-spinner fa-spin"
@@ -185,23 +203,18 @@
                 style="display: none"
               ></i>
             </button>
-
-            <div class="bot-info">
-              Última ejecución:
-              <span id="lastRun">--</span>
-            </div>
           </div>
           {% endif %}
         </header>
 
         <main class="main-scroll">
-          <main class="main-content">
+          <div class="main-content">
             {% with messages = get_flashed_messages(with_categories=true) %} {%
             if messages %} {% for category, message in messages %}
             <div class="alert alert-{{ category }}">{{ message }}</div>
             {% endfor %} {% endif %} {% endwith %} {% block content %}{%
             endblock %}
-          </main>
+          </div>
         </main>
       </div>
     </div>
@@ -247,15 +260,48 @@
         fetchStatus();
       });
 
-      // refrescar estado cada 10 segundos
-      setInterval(fetchStatus, 10000);
-      fetchStatus();
+      // refrescar estado cada 10 segundos (solo con sesión iniciada)
+      if (runBotBtn) {
+        setInterval(fetchStatus, 10000);
+        fetchStatus();
+      }
 
       // SIDEBAR TOGGLE
+      // Escritorio: contrae/expande el sidebar (se recuerda en localStorage).
+      // Móvil (<= 900px): abre/cierra el sidebar como panel deslizable.
       const sidebar = document.getElementById("sidebar");
       const toggleBtn = document.getElementById("sidebarToggle");
+      const backdrop = document.getElementById("sidebarBackdrop");
+      const mqMovil = window.matchMedia("(max-width: 900px)");
+
+      function actualizarAria() {
+        const expandido = mqMovil.matches
+          ? sidebar.classList.contains("open")
+          : !sidebar.classList.contains("collapsed");
+        toggleBtn.setAttribute("aria-expanded", expandido ? "true" : "false");
+      }
+
+      function abrirMenuMovil() {
+        sidebar.classList.add("open");
+        backdrop.hidden = false;
+        requestAnimationFrame(() => backdrop.classList.add("visible"));
+        actualizarAria();
+      }
+
+      function cerrarMenuMovil() {
+        if (!sidebar.classList.contains("open")) return;
+        sidebar.classList.remove("open");
+        backdrop.classList.remove("visible");
+        setTimeout(() => (backdrop.hidden = true), 250);
+        actualizarAria();
+      }
 
       toggleBtn.addEventListener("click", () => {
+        if (mqMovil.matches) {
+          sidebar.classList.contains("open") ? cerrarMenuMovil() : abrirMenuMovil();
+          return;
+        }
+
         sidebar.classList.toggle("collapsed");
 
         // Guardar estado en localStorage para recordar la preferencia
@@ -263,6 +309,22 @@
         try {
           localStorage.setItem("sidebarCollapsed", isCollapsed ? "1" : "0");
         } catch (e) {}
+        actualizarAria();
+      });
+
+      backdrop.addEventListener("click", cerrarMenuMovil);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && sidebar.classList.contains("open")) {
+          cerrarMenuMovil();
+          toggleBtn.focus();
+        }
+      });
+
+      // Al pasar de móvil a escritorio, cerrar el panel
+      mqMovil.addEventListener("change", () => {
+        cerrarMenuMovil();
+        actualizarAria();
       });
 
       // Restaurar estado
@@ -273,6 +335,7 @@
             sidebar.classList.add("collapsed");
           }
         } catch (e) {}
+        actualizarAria();
       })();
 
       function refreshAtWorkStart() {
