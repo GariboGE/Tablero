@@ -10,3 +10,7 @@ class LoginForm(FlaskForm):
 
 class CSVForm(FlaskForm):
     csv = FileField('Attach .csv', validators=[DataRequired()], render_kw={"accept": ".csv"})
+
+
+class EmptyForm(FlaskForm):
+    pass

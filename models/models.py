@@ -75,3 +75,17 @@ class Disposition(db.Model):
     credit_id = db.Column(db.Integer, db.ForeignKey("credits.id"))
     referencia_disposicion = db.Column(db.Integer)
     monto = db.Column(db.Float)
+
+
+class MetaMensual(db.Model):
+    __tablename__ = "metas_mensuales"
+
+    id = db.Column(db.Integer, primary_key=True)
+    sucursal = db.Column(db.String(100), nullable=False)
+    mes = db.Column(db.Integer, nullable=False)
+    anio = db.Column(db.Integer, nullable=False)
+    monto = db.Column(db.Float, nullable=False, default=0.0)
+
+    __table_args__ = (
+        db.UniqueConstraint("sucursal", "mes", "anio", name="uq_meta_sucursal_mes_anio"),
+    )

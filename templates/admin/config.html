@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block top_title %}Configuración{% endblock %}
+{% block top_subtitle %}Metas anuales de colocación por sucursal{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('admin.config') }}">
+  {{ form.hidden_tag() }}
+  <input type="hidden" name="anio" value="{{ data.anio }}">
+
+  <!-- Navegación de año -->
+  <div class="card mb-4" style="padding: 16px 20px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; max-width:300px; margin:0 auto;">
+      <a href="{{ url_for('admin.config', anio=data.anio - 1) }}" class="btn btn-outline">
+        ← {{ data.anio - 1 }}
+      </a>
+      <span style="font-size:1.35rem; font-weight:700; color:var(--text-primary, #111);">{{ data.anio }}</span>
+      <a href="{{ url_for('admin.config', anio=data.anio + 1) }}" class="btn btn-outline">
+        {{ data.anio + 1 }} →
+      </a>
+    </div>
+  </div>
+
+  <!-- Grilla de metas -->
+  <div class="card mb-4">
+    <div class="card-header-row" style="margin-bottom:16px;">
+      <div>
+        <div class="card-title" style="font-size:1rem;">Metas mensuales — {{ data.anio }}</div>
+        <div class="card-subtitle text-muted">
+          Ingresa el monto objetivo de colocación por sucursal y mes (MXN).
+          Los totales se actualizan automáticamente.
+        </div>
+      </div>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="table-simple" style="min-width:980px; border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="min-width:110px;">Sucursal</th>
+            {% for nombre in data.meses %}
+            <th style="text-align:right; font-size:0.78rem; white-space:nowrap;">
+              {{ nombre[:3] }}
+            </th>
+            {% endfor %}
+            <th style="text-align:right; white-space:nowrap;">Total año</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sucursal in data.sucursales %}
+          <tr>
+            <td style="font-weight:600; white-space:nowrap;">{{ sucursal }}</td>
+            {% for mes in range(1, 13) %}
+            <td style="padding:4px 3px;">
+              <input
+                type="number"
+                name="monto_{{ sucursal }}_{{ mes }}"
+                value="{{ data.tabla_metas[sucursal][mes]|int }}"
+                min="0"
+                step="1"
+                class="meta-input input-control"
+                data-sucursal="{{ sucursal }}"
+                data-mes="{{ mes }}"
+                style="width:82px; text-align:right; padding:5px 6px; font-size:0.82rem;"
+              />
+            </td>
+            {% endfor %}
+            <td style="text-align:right; font-weight:600; white-space:nowrap;"
+                id="total-sucursal-{{ sucursal }}">
+              ${{ "{:,.0f}".format(data.totales_sucursal[sucursal]) }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr style="background:var(--bg-card-soft, #eef2ff);">
+            <td style="font-weight:700; font-size:0.85rem;">Total mes</td>
+            {% for mes in range(1, 13) %}
+            <td style="text-align:right; font-weight:600; font-size:0.82rem; white-space:nowrap;"
+                id="total-mes-{{ mes }}">
+              ${{ "{:,.0f}".format(data.totales_mes[mes]) }}
+            </td>
+            {% endfor %}
+            <td style="text-align:right; font-weight:700;" id="total-anio">
+              ${{ "{:,.0f}".format(data.total_anio) }}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary">
+    Guardar metas {{ data.anio }}
+  </button>
+</form>
+
+<script>
+  const inputs = document.querySelectorAll('.meta-input');
+  const sucursales = {{ data.sucursales | tojson }};
+
+  function fmt(n) {
+    return '$' + Math.round(n).toLocaleString('es-MX');
+  }
+
+  function recalcular() {
+    for (let mes = 1; mes <= 12; mes++) {
+      let total = 0;
+      sucursales.forEach(s => {
+        const inp = document.querySelector(`[name="monto_${s}_${mes}"]`);
+        total += parseFloat(inp?.value || 0);
+      });
+      const el = document.getElementById('total-mes-' + mes);
+      if (el) el.textContent = fmt(total);
+    }
+
+    let totalAnio = 0;
+    sucursales.forEach(s => {
+      let totalSucursal = 0;
+      for (let mes = 1; mes <= 12; mes++) {
+        const inp = document.querySelector(`[name="monto_${s}_${mes}"]`);
+        totalSucursal += parseFloat(inp?.value || 0);
+      }
+      const el = document.getElementById('total-sucursal-' + s);
+      if (el) el.textContent = fmt(totalSucursal);
+      totalAnio += totalSucursal;
+    });
+
+    const elAnio = document.getElementById('total-anio');
+    if (elAnio) elAnio.textContent = fmt(totalAnio);
+  }
+
+  inputs.forEach(inp => inp.addEventListener('input', recalcular));
+</script>
+{% endblock %}

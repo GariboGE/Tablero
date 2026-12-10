@@ -8,6 +8,7 @@ from routes.daily import daily_bp
 from routes.payments import payments_bp
 from routes.accounting import accounting_bp
 from routes.email import email_bp
+from routes.admin import admin_bp
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -126,7 +127,8 @@ def create_app():
     app.register_blueprint(payments_bp, url_prefix='/payments')
     app.register_blueprint(accounting_bp, url_prefix='/accounting')
     app.register_blueprint(email_bp, url_prefix='/email')
-    
+    app.register_blueprint(admin_bp, url_prefix='/admin')
+
     start_scheduler(app)
 
     return app

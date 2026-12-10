@@ -1,13 +1,20 @@
 from sqlalchemy import func, and_
-from models.models import Credit, db
-from datetime import datetime, timedelta
+from models.models import Credit, MetaMensual, db
+from datetime import datetime, timedelta, date
 import calendar
 
-# Metas 
-TIJUANA = 7076311.24958137
-MEXICALI = 1716537.53058926
-ENSENADA = 443221.111033747
-META_MENSUAL = TIJUANA + MEXICALI + ENSENADA
+_METAS_DEFAULT = {
+    "Tijuana": 7076311.24958137,
+    "Mexicali": 1716537.53058926,
+    "Ensenada": 443221.111033747,
+}
+
+
+def get_meta_mensual(mes, anio):
+    metas = MetaMensual.query.filter_by(mes=mes, anio=anio).all()
+    if not metas:
+        return sum(_METAS_DEFAULT.values())
+    return sum(m.monto for m in metas)
 
 
 def calcular_dias_habiles_restantes(fecha_actual): 
@@ -37,6 +44,7 @@ def get_daily_data():
 
     # Inicio de mes (para la meta mensual)
     inicio_mes = hoy.replace(day=1)
+    meta_mensual = get_meta_mensual(hoy.month, hoy.year)
 
     # ------------------------------
     # 1) Filtro base para el DÍA
@@ -65,13 +73,13 @@ def get_daily_data():
     creditos_mes = db.session.query(Credit).filter(filtro_mes)
     total_monto_mes = creditos_mes.with_entities(func.sum(Credit.monto_disponer)).scalar() or 0
 
-    avance_mensual = (total_monto_mes / META_MENSUAL) * 100 if META_MENSUAL else 0
-    
+    avance_mensual = (total_monto_mes / meta_mensual) * 100 if meta_mensual else 0
+
     # ------------------------------
     # 2.1) Meta diaria requerida
     # ------------------------------
     dias_habiles_restantes_mes = calcular_dias_habiles_restantes(hoy)
-    meta_diaria_requerida = (META_MENSUAL - total_monto_mes) / dias_habiles_restantes_mes if dias_habiles_restantes_mes else 0
+    meta_diaria_requerida = (meta_mensual - total_monto_mes) / dias_habiles_restantes_mes if dias_habiles_restantes_mes else 0
 
 
     # ------------------------------
@@ -122,7 +130,7 @@ def get_daily_data():
         "fecha_actual": hoy,
         "total_creditos": total_creditos,
         "total_monto": total_monto,            # monto SOLO del día
-        "meta_mensual": META_MENSUAL,          # nueva meta
+        "meta_mensual": meta_mensual,
         "monto_acumulado_mes": total_monto_mes,
         "avance_mensual": avance_mensual,
         "meta_diaria_requerida": meta_diaria_requerida,

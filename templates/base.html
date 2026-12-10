@@ -104,6 +104,17 @@
               <span class="sidebar-link-text">Salir</span>
             </a>
           </nav>
+
+          <div class="sidebar-section-title" style="margin-top:16px;">Administración</div>
+          <nav class="sidebar-nav">
+            <a
+              href="{{ url_for('admin.config') }}"
+              class="sidebar-link {% if request.endpoint == 'admin.config' %}active{% endif %}"
+            >
+              <span class="sidebar-link-icon"><i class="fa-solid fa-sliders"></i></span>
+              <span class="sidebar-link-text">Configuración</span>
+            </a>
+          </nav>
         </div>
         {% else %}
         <div>
